@@ -323,6 +323,24 @@ def render_scenarios_markdown(scenarios: list[dict[str, Any]]) -> str:
     return "\n".join(lines).strip()
 
 
+EXEC_SUMMARY_TITLE = "Executive summary"
+EXEC_SUMMARY_ROLE = "executive_summary"
+
+
+def render_executive_summary_markdown(summary: dict[str, Any] | None) -> str:
+    """Key takeaways + one recommended action. Empty string (so no heading) when there is nothing to show."""
+    if not summary:
+        return ""
+    takeaways = [" ".join(str(t).split()) for t in summary.get("takeaways") or [] if str(t).strip()]
+    action = " ".join(str(summary.get("action") or "").split())
+    if not takeaways or not action:
+        return ""
+    lines = ["**Key takeaways**", ""]
+    lines += [f"- {t}" for t in takeaways]
+    lines += ["", f"**Recommended action:** {action}"]
+    return "\n".join(lines)
+
+
 def render_financial_summary_markdown(financial_summary: dict[str, Any] | None) -> str:
     """Render financial estimate ranges as a markdown table when applicable."""
     if not financial_summary or not financial_summary.get("applicable"):
