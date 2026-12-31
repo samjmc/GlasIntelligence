@@ -35,6 +35,12 @@ describe('loadQualityCheck', () => {
     expect(fetchCheck).toHaveBeenCalledTimes(QUALITY_CHECK_TRIES)
   })
 
+  it('never asks in the static demo, whose recorded tapes have no quality check', async () => {
+    const fetchCheck = vi.fn().mockResolvedValue({ success: true, data: CHECK })
+    expect(await loadQualityCheck(fetchCheck, always, QUALITY_CHECK_TRIES, true)).toBeNull()
+    expect(fetchCheck).not.toHaveBeenCalled()
+  })
+
   it('stops once the page has moved to another report', async () => {
     vi.useFakeTimers()
     let wanted = true
