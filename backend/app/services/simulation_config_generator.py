@@ -264,6 +264,7 @@ class SimulationConfigGenerator:
         enable_twitter: bool = True,
         enable_reddit: bool = True,
         progress_callback: Callable[[int, int, str], None] | None = None,
+        time_scale_override: dict[str, Any] | None = None,
     ) -> SimulationParameters:
         """
         Intelligently generate complete simulation configuration (step-by-step)
@@ -278,6 +279,8 @@ class SimulationConfigGenerator:
             enable_twitter: Whether to enable Twitter
             enable_reddit: Whether to enable Reddit
             progress_callback: Progress callback function(current_step, total_steps, message)
+            time_scale_override: A saved time_config (another run's simulation_config.json) to use
+                instead of asking the LLM, so every scenario of a bundle runs on the same time scale
 
         Returns:
             SimulationParameters: Complete simulation parameters
@@ -306,9 +309,21 @@ class SimulationConfigGenerator:
         reasoning_parts = []
 
         # ========== Step 1: Generate time configuration ==========
-        report_progress(1, "Generating time configuration...")
         num_entities = len(entities)
-        time_config_result = self._generate_time_config(context, num_entities)
+        if time_scale_override:
+            report_progress(1, "Using the bundle's time configuration...")
+            # The saved total_simulation_hours is already clamped to the round budget; start again
+            # from the scenario horizon so the same clamp gives the same rounds and per-round time.
+            # _parse_time_config re-checks agents_per_hour against this run's agent count.
+            time_config_result = {
+                **time_scale_override,
+                "total_simulation_hours": time_scale_override.get("scenario_horizon_hours")
+                or time_scale_override.get("total_simulation_hours", 72),
+                "reasoning": "same time scale as the bundle's first scenario",
+            }
+        else:
+            report_progress(1, "Generating time configuration...")
+            time_config_result = self._generate_time_config(context, num_entities)
         time_config = self._parse_time_config(time_config_result, num_entities)
         horizon_note, compressed = self._fit_horizon_to_rounds(time_config, Config.OASIS_DEFAULT_MAX_ROUNDS)
         reasoning_parts.append(horizon_note)
