@@ -6,6 +6,8 @@ Uses preset scripts + LLM for intelligent config parameter generation
 
 import json
 import os
+import re
+import shutil
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -18,9 +20,14 @@ from ..utils.logger import get_logger
 from .oasis_profile_generator import OasisProfileGenerator
 from .ontology_generator import is_agent_entity_type
 from .simulation_config_generator import SimulationConfigGenerator
-from .zep_entity_reader import FilteredEntities, ZepEntityReader
+from .zep_entity_reader import EntityNode, FilteredEntities, ZepEntityReader
 
 logger = get_logger("glas.simulation")
+
+# The agents' entities in agent order (item i = agent i), as the config generator reads them. Saved after
+# profile generation, so real people's names are already replaced. A later bundle scenario reuses the cast
+# from these and the profiles (see SimulationManager._reuse_agents).
+AGENT_ENTITIES_FILE = "agent_entities.json"
 
 
 def drop_non_actor_entities(filtered: FilteredEntities) -> None:
@@ -31,6 +38,19 @@ def drop_non_actor_entities(filtered: FilteredEntities) -> None:
         return
     logger.info(f"Dropping {len(filtered.entities) - len(actors)} non-actor entities from agents")
     _keep_entities(filtered, actors)
+
+
+def _is_dir_name(value: Any) -> bool:
+    # Joined onto a path, so letters, digits, "_" and "-" only (simulation ids are sim_<hex>).
+    return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]+", value) is not None
+
+
+def _read_json(path: str) -> Any:
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return None
 
 
 def _keep_entities(filtered: FilteredEntities, kept: list) -> None:
@@ -374,6 +394,8 @@ class SimulationManager:
         progress_callback: Callable[..., Any] | None = None,
         parallel_profile_count: int = 3,
         user_plan: str = "pro",
+        time_scale_override: dict[str, Any] | None = None,
+        profile_source_sim_id: str | None = None,
     ) -> SimulationState:
         """
         Prepare simulation environment (fully automated)
@@ -393,6 +415,10 @@ class SimulationManager:
             use_llm_for_profiles: Whether to use LLM for detailed persona generation
             progress_callback: Progress callback (stage, progress, message)
             parallel_profile_count: Number of parallel profile generations, default 3
+            time_scale_override: time_config of the bundle's first scenario; used instead of a new one
+            profile_source_sim_id: an earlier run of the same project and graph whose agents (profiles
+                and entities) this run reuses instead of reading the graph and generating new personas;
+                if they cannot be used, prepare logs a warning and generates new agents
 
         Returns:
             SimulationState
@@ -407,119 +433,141 @@ class SimulationManager:
 
             sim_dir = self._get_simulation_dir(simulation_id)
 
-            # ========== Phase 1: Read and filter entities ==========
-            if progress_callback:
-                progress_callback("reading", 0, "Connecting to knowledge graph...")
-
-            reader = ZepEntityReader()
-
-            if progress_callback:
-                progress_callback("reading", 30, "Reading node data...")
-
-            filtered = reader.filter_defined_entities(
-                graph_id=state.graph_id, defined_entity_types=defined_entity_types, enrich_with_edges=True
-            )
-            drop_non_actor_entities(filtered)
-            if progress_callback:
-                progress_callback("reading", 60, "Checking which entities can act in this scenario...")
-            drop_irrelevant_agents(filtered, simulation_requirement)
-
             max_agents, _ = Config.simulation_limits(user_plan)
-            if len(filtered.entities) > max_agents:
-                logger.info(f"Capping agents: {len(filtered.entities)} -> {max_agents}")
-                filtered.entities = sorted(
-                    filtered.entities,
-                    key=lambda e: len(getattr(e, "edges", []) or []),
-                    reverse=True,
-                )[:max_agents]
-                filtered.filtered_count = max_agents
-
-            state.entities_count = filtered.filtered_count
-            state.entity_types = list(filtered.entity_types)
-
-            if progress_callback:
-                progress_callback(
-                    "reading",
-                    100,
-                    f"Done, {filtered.filtered_count} entities total",
-                    current=filtered.filtered_count,
-                    total=filtered.filtered_count,
-                )
-
-            if filtered.filtered_count == 0:
-                state.status = SimulationStatus.FAILED
-                state.error = "No entities matching criteria found, please check if graph is built correctly"
-                self._save_simulation_state(state)
-                return state
-
-            # ========== Phase 2: Generate Agent Profile ==========
-            total_entities = len(filtered.entities)
-
-            if progress_callback:
-                progress_callback("generating_profiles", 0, "Starting generation...", current=0, total=total_entities)
-
-            # Pass graph_id to enable Zep retrieval for richer context
-            generator = OasisProfileGenerator(graph_id=state.graph_id)
-
-            def profile_progress(current, total, msg):
+            entities = (
+                self._reuse_agents(state, sim_dir, profile_source_sim_id, max_agents) if profile_source_sim_id else None
+            )
+            if entities is not None:
                 if progress_callback:
                     progress_callback(
                         "generating_profiles",
-                        int(current / total * 100),
-                        msg,
-                        current=current,
-                        total=total,
-                        item_name=msg,
+                        100,
+                        f"Reused {len(entities)} agents from the bundle's first scenario",
+                        current=len(entities),
+                        total=len(entities),
+                    )
+            else:
+                # ========== Phase 1: Read and filter entities ==========
+                if progress_callback:
+                    progress_callback("reading", 0, "Connecting to knowledge graph...")
+
+                reader = ZepEntityReader()
+
+                if progress_callback:
+                    progress_callback("reading", 30, "Reading node data...")
+
+                filtered = reader.filter_defined_entities(
+                    graph_id=state.graph_id, defined_entity_types=defined_entity_types, enrich_with_edges=True
+                )
+                drop_non_actor_entities(filtered)
+                if progress_callback:
+                    progress_callback("reading", 60, "Checking which entities can act in this scenario...")
+                drop_irrelevant_agents(filtered, simulation_requirement)
+
+                if len(filtered.entities) > max_agents:
+                    logger.info(f"Capping agents: {len(filtered.entities)} -> {max_agents}")
+                    filtered.entities = sorted(
+                        filtered.entities,
+                        key=lambda e: len(getattr(e, "edges", []) or []),
+                        reverse=True,
+                    )[:max_agents]
+                    filtered.filtered_count = max_agents
+
+                state.entities_count = filtered.filtered_count
+                state.entity_types = list(filtered.entity_types)
+
+                if progress_callback:
+                    progress_callback(
+                        "reading",
+                        100,
+                        f"Done, {filtered.filtered_count} entities total",
+                        current=filtered.filtered_count,
+                        total=filtered.filtered_count,
                     )
 
-            # Set realtime save file path (prefer Reddit JSON format)
-            realtime_output_path = None
-            realtime_platform = "reddit"
-            if state.enable_reddit:
-                realtime_output_path = os.path.join(sim_dir, "reddit_profiles.json")
+                if filtered.filtered_count == 0:
+                    state.status = SimulationStatus.FAILED
+                    state.error = "No entities matching criteria found, please check if graph is built correctly"
+                    self._save_simulation_state(state)
+                    return state
+
+                # ========== Phase 2: Generate Agent Profile ==========
+                total_entities = len(filtered.entities)
+
+                if progress_callback:
+                    progress_callback(
+                        "generating_profiles", 0, "Starting generation...", current=0, total=total_entities
+                    )
+
+                # Pass graph_id to enable Zep retrieval for richer context
+                generator = OasisProfileGenerator(graph_id=state.graph_id)
+
+                def profile_progress(current, total, msg):
+                    if progress_callback:
+                        progress_callback(
+                            "generating_profiles",
+                            int(current / total * 100),
+                            msg,
+                            current=current,
+                            total=total,
+                            item_name=msg,
+                        )
+
+                # Set realtime save file path (prefer Reddit JSON format)
+                realtime_output_path = None
                 realtime_platform = "reddit"
-            elif state.enable_twitter:
-                realtime_output_path = os.path.join(sim_dir, "twitter_profiles.csv")
-                realtime_platform = "twitter"
+                if state.enable_reddit:
+                    realtime_output_path = os.path.join(sim_dir, "reddit_profiles.json")
+                    realtime_platform = "reddit"
+                elif state.enable_twitter:
+                    realtime_output_path = os.path.join(sim_dir, "twitter_profiles.csv")
+                    realtime_platform = "twitter"
 
-            profiles = generator.generate_profiles_from_entities(
-                entities=filtered.entities,
-                use_llm=use_llm_for_profiles,
-                progress_callback=profile_progress,
-                graph_id=state.graph_id,  # Pass graph_id for Zep retrieval
-                parallel_count=parallel_profile_count,  # Parallel generation count
-                realtime_output_path=realtime_output_path,  # Realtime save path
-                output_platform=realtime_platform,  # Output format
-            )
-
-            state.profiles_count = len(profiles)
-
-            # Save Profile files (note: Twitter uses CSV, Reddit uses JSON)
-            # Reddit was already saved in realtime during generation, save again here for completeness
-            if progress_callback:
-                progress_callback(
-                    "generating_profiles", 95, "Saving Profile files...", current=total_entities, total=total_entities
+                profiles = generator.generate_profiles_from_entities(
+                    entities=filtered.entities,
+                    use_llm=use_llm_for_profiles,
+                    progress_callback=profile_progress,
+                    graph_id=state.graph_id,  # Pass graph_id for Zep retrieval
+                    parallel_count=parallel_profile_count,  # Parallel generation count
+                    realtime_output_path=realtime_output_path,  # Realtime save path
+                    output_platform=realtime_platform,  # Output format
                 )
 
-            if state.enable_reddit:
-                generator.save_profiles(
-                    profiles=profiles, file_path=os.path.join(sim_dir, "reddit_profiles.json"), platform="reddit"
-                )
+                state.profiles_count = len(profiles)
 
-            if state.enable_twitter:
-                # Twitter uses CSV format! This is an OASIS requirement
-                generator.save_profiles(
-                    profiles=profiles, file_path=os.path.join(sim_dir, "twitter_profiles.csv"), platform="twitter"
-                )
+                # Save Profile files (note: Twitter uses CSV, Reddit uses JSON)
+                # Reddit was already saved in realtime during generation, save again here for completeness
+                if progress_callback:
+                    progress_callback(
+                        "generating_profiles",
+                        95,
+                        "Saving Profile files...",
+                        current=total_entities,
+                        total=total_entities,
+                    )
 
-            if progress_callback:
-                progress_callback(
-                    "generating_profiles",
-                    100,
-                    f"Done, {len(profiles)} profiles total",
-                    current=len(profiles),
-                    total=len(profiles),
-                )
+                if state.enable_reddit:
+                    generator.save_profiles(
+                        profiles=profiles, file_path=os.path.join(sim_dir, "reddit_profiles.json"), platform="reddit"
+                    )
+
+                if state.enable_twitter:
+                    # Twitter uses CSV format! This is an OASIS requirement
+                    generator.save_profiles(
+                        profiles=profiles, file_path=os.path.join(sim_dir, "twitter_profiles.csv"), platform="twitter"
+                    )
+
+                if progress_callback:
+                    progress_callback(
+                        "generating_profiles",
+                        100,
+                        f"Done, {len(profiles)} profiles total",
+                        current=len(profiles),
+                        total=len(profiles),
+                    )
+
+                entities = filtered.entities
+                self._save_agent_entities(sim_dir, entities)
 
             # ========== Phase 3: LLM intelligent simulation config generation ==========
             if progress_callback:
@@ -536,9 +584,10 @@ class SimulationManager:
                 graph_id=state.graph_id,
                 simulation_requirement=simulation_requirement,
                 document_text=document_text,
-                entities=filtered.entities,
+                entities=entities,
                 enable_twitter=state.enable_twitter,
                 enable_reddit=state.enable_reddit,
+                time_scale_override=time_scale_override,
             )
 
             if progress_callback:
@@ -578,6 +627,80 @@ class SimulationManager:
             state.error = str(e)
             self._save_simulation_state(state)
             raise
+
+    def _reuse_agents(
+        self, state: SimulationState, sim_dir: str, source_id: str, max_agents: int
+    ) -> list[EntityNode] | None:
+        """Copy the agents of an earlier run of the same project and graph into this run (a bundle's cast).
+
+        Writes this run's profile files and agent counts and returns the agents' entities in agent order, so
+        the config (agent_configs[i], opening posts) is made for the same agents as the profiles. Returns
+        None, with a warning, when the source cannot be used; prepare then generates new agents.
+        """
+
+        def unusable(reason: str) -> list[EntityNode] | None:
+            logger.warning(
+                f"Not reusing the agents of {source_id!r} for {state.simulation_id}: {reason}; generating new agents"
+            )
+            return None
+
+        if not _is_dir_name(source_id) or source_id == state.simulation_id:
+            return unusable("not a simulation id")
+        source_dir = os.path.join(self.SIMULATION_DATA_DIR, source_id)  # not _get_simulation_dir: it creates it
+        source_state = _read_json(os.path.join(source_dir, "state.json"))
+        if not isinstance(source_state, dict) or (source_state.get("project_id"), source_state.get("graph_id")) != (
+            state.project_id,
+            state.graph_id,
+        ):
+            return unusable("not a run of the same project and graph")
+        profiles = _read_json(os.path.join(source_dir, "reddit_profiles.json"))
+        saved = _read_json(os.path.join(source_dir, AGENT_ENTITIES_FILE))
+        if not isinstance(profiles, list) or not isinstance(saved, list) or not profiles or len(profiles) != len(saved):
+            return unusable("its profiles and agent list are missing or differ")
+        if len(profiles) > max_agents:
+            return unusable(f"{len(profiles)} agents is more than this plan allows ({max_agents})")
+        for i, (profile, entity) in enumerate(zip(profiles, saved, strict=True)):
+            if not (
+                isinstance(profile, dict)
+                and isinstance(entity, dict)
+                and profile.get("user_id") == i
+                and isinstance(entity.get("name"), str)
+                and profile.get("name") == entity["name"]
+                and isinstance(entity.get("labels"), list)
+            ):
+                return unusable(f"agent {i} does not match its profile")
+
+        entities = [
+            EntityNode(
+                uuid=str(e.get("uuid") or ""),
+                name=e["name"],
+                labels=[str(label) for label in e["labels"]],
+                summary=str(e.get("summary") or ""),
+                attributes={},
+            )
+            for e in saved
+        ]
+        with open(os.path.join(sim_dir, "reddit_profiles.json"), "w", encoding="utf-8") as f:
+            json.dump(profiles, f, ensure_ascii=False, indent=2)
+        twitter_csv = os.path.join(source_dir, "twitter_profiles.csv")
+        if os.path.exists(twitter_csv):
+            shutil.copyfile(twitter_csv, os.path.join(sim_dir, "twitter_profiles.csv"))
+        self._save_agent_entities(sim_dir, entities)
+
+        state.entities_count = state.profiles_count = len(entities)
+        state.entity_types = sorted({t for t in (e.get_entity_type() for e in entities) if t})
+        logger.info(f"Reused {len(entities)} agents of {source_id} for {state.simulation_id}")
+        return entities
+
+    @staticmethod
+    def _save_agent_entities(sim_dir: str, entities: list[EntityNode]) -> None:
+        # Only what the config generator reads. Without this file a later scenario generates new agents.
+        data = [{"uuid": e.uuid, "name": e.name, "labels": e.labels, "summary": e.summary} for e in entities]
+        try:
+            with open(os.path.join(sim_dir, AGENT_ENTITIES_FILE), "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+        except OSError as e:
+            logger.warning(f"Could not save {AGENT_ENTITIES_FILE} ({type(e).__name__}); its agents cannot be reused")
 
     def get_simulation(self, simulation_id: str) -> SimulationState | None:
         """Get simulation state"""

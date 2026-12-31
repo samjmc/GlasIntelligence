@@ -248,9 +248,11 @@ def run_bundle_task(self, bundle_id, session_id, user_id):
                     if isinstance(tc, dict) and tc:
                         bundle_time_scale_override = tc
                         logger.info(
-                            "Bundle %s: locked time_config for remaining scenarios from scenario 1 (time_scale=%s)",
+                            "Bundle %s: locked time_config for remaining scenarios from scenario 1 "
+                            "(horizon=%sh, %s min per round)",
                             bundle_id,
-                            (tc.get("time_scale") or {}),
+                            tc.get("scenario_horizon_hours"),
+                            tc.get("minutes_per_round"),
                         )
                 except Exception:
                     # Exception text omitted from message for a clear operator-facing consequence.

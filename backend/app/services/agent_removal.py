@@ -13,6 +13,8 @@ reads about agents lives in the simulation directory, and it must stay in step:
   names the agent that publishes each opening post (``platform_runners._opening_actions``).
 - ``twitter_profiles.csv``: only in runs made before twitter was dropped; row ``i`` is agent ``i``.
 - ``state.json``: ``entities_count`` / ``profiles_count`` / ``entity_types`` shown by the UI.
+- ``agent_entities.json`` is NOT changed here. Only a bundle reuses it (as the cast of its later
+  scenarios), and that reuse checks it against the profiles and generates new agents if they differ.
 
 So removal keeps the remaining agents in order and renumbers them 0..n-1 everywhere. An opening
 post of a removed agent goes to a remaining agent of the same type (the posts were written for a
