@@ -30,12 +30,15 @@ from .grounding_bundle import (
 from .jev_report_gates import SectionGateState, section_rejection_hint
 from .quantitative_analysis_service import QuantitativeAnalysisService
 from .report_payload import (
+    EXEC_SUMMARY_ROLE,
+    EXEC_SUMMARY_TITLE,
     REPORT_DISCLAIMER_MD,
     build_report_payload_v1,
     generate_scenario_ladder_json,
     label_auto_briefing_claims,
     payload_preamble_for_prompt,
     render_decision_markdown,
+    render_executive_summary_markdown,
     render_grounding_markdown,
     render_scenarios_markdown,
     simulation_basis,
@@ -1037,6 +1040,81 @@ def omit_empty_decision_section(outline: ReportOutline, decision_payload: dict[s
     dropped = len(kept) != len(outline.sections)
     outline.sections = kept
     return dropped
+
+
+# ── Executive summary ──
+# One extra LLM call after all sections are written. The model returns JSON; the markdown is
+# rendered here, so the guards below are the last word on what the reader sees.
+
+EXEC_SUMMARY_SYSTEM_PROMPT = """\
+You write the executive summary at the top of a simulation rehearsal report, for a busy business reader.
+Read the report sections and return JSON only, in this shape:
+{"takeaways": ["...", "...", "..."], "action": "..."}
+
+Rules:
+1. Exactly 3 takeaways, each one or two sentences, and exactly 1 recommended action. At most 150 words in total.
+2. Plain business English. No markdown, no headings, no bullet characters.
+3. Use only numbers that appear in the sections, written the same way. Do not calculate new numbers.
+4. Give a probability only as the sections give it. Never add independent outcomes together, and never
+   combine scenario probabilities into a new figure.
+5. This is a simulated rehearsal, not a forecast. Never write "forecast" or "predict"; say what happened
+   in the simulation.
+6. Do not quote agents and do not use quotation marks. Never name a real individual person; use their role.
+7. Where a section says NO DATA, do not give a value for it."""
+
+EXEC_SUMMARY_MAX_TOKENS = 600
+EXEC_SUMMARY_MAX_WORDS = 200  # prompt asks for ~150; above this the reply is not a summary
+EXEC_SUMMARY_SOURCE_CHARS = 24000
+_NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+def _numbers_in(text: str) -> set[str]:
+    """Numbers in the text, normalised so '1,000' == '1000' and '3.0' == '3'."""
+    out = set()
+    for raw in _NUMBER_RE.findall(text or ""):
+        num = raw.replace(",", "")
+        if "." in num:
+            num = num.rstrip("0").rstrip(".")
+        out.add(num)
+    return out
+
+
+def validate_executive_summary(data: Any, sections_text: str) -> dict[str, Any] | None:
+    """Check the LLM's summary JSON and apply the deterministic guards. None when it is unusable.
+
+    Unusable: not exactly 3 non-empty takeaways, an empty action, too long, or an action with a
+    number the sections do not contain. A takeaway with such a number is dropped (and logged),
+    not the whole summary.
+    """
+    if not isinstance(data, dict):
+        return None
+    takeaways = data.get("takeaways")
+    action = data.get("action")
+    if not isinstance(takeaways, list) or not isinstance(action, str):
+        return None
+    takeaways = [" ".join(t.split()) if isinstance(t, str) else "" for t in takeaways]
+    action = " ".join(action.split())
+    if len(takeaways) != 3 or not all(takeaways) or not action:
+        return None
+    if sum(len(t.split()) for t in [*takeaways, action]) > EXEC_SUMMARY_MAX_WORDS:
+        return None
+
+    known = _numbers_in(sections_text)
+    if _numbers_in(action) - known:
+        logger.warning(
+            f"Executive summary: action has numbers not in the sections: {sorted(_numbers_in(action) - known)}"
+        )
+        return None
+    kept = []
+    for takeaway in takeaways:
+        unknown = _numbers_in(takeaway) - known
+        if unknown:
+            logger.warning(f"Executive summary: dropped a takeaway with numbers not in the sections: {sorted(unknown)}")
+            continue
+        kept.append(neutralise_forecast_wording(takeaway))
+    if not kept:
+        return None
+    return {"takeaways": kept, "action": neutralise_forecast_wording(action)}
 
 
 # ── Chat Prompt ──
@@ -2072,6 +2150,58 @@ class ReportAgent:
 
         return final_answer
 
+    def _write_executive_summary(self, sections: list[ReportSection]) -> dict[str, Any] | None:
+        """One LLM call (one retry) over the finished sections. None on any failure."""
+        sections_text = "\n\n".join(f"## {s.title}\n\n{s.content}" for s in sections)
+        messages = [
+            {"role": "system", "content": EXEC_SUMMARY_SYSTEM_PROMPT},
+            {"role": "user", "content": f"Report sections:\n\n{sections_text[:EXEC_SUMMARY_SOURCE_CHARS]}"},
+        ]
+        for attempt in (1, 2):
+            try:
+                data = self.llm.chat_json(messages=messages, temperature=0.2, max_tokens=EXEC_SUMMARY_MAX_TOKENS)
+            except Exception as e:
+                logger.warning(f"Executive summary call failed (attempt {attempt}): {e}")
+                continue
+            summary = validate_executive_summary(data, sections_text)
+            if summary:
+                return summary
+            logger.warning(f"Executive summary failed validation (attempt {attempt})")
+        return None
+
+    def _add_executive_summary(self, report_id: str, outline: ReportOutline) -> bool:
+        """Put the executive summary first in the outline, section files and agent log. True when added.
+
+        The report page builds its sections from the last `planning_complete` outline in the agent
+        log and each `section_complete` by index, so the summary goes in as section 1 and the
+        written sections are re-saved and re-logged one index later. If the call fails or the reply
+        is unusable, nothing changes: no summary, no empty heading, and the report still completes.
+        """
+        try:
+            summary = self._write_executive_summary(outline.sections)
+            content = render_executive_summary_markdown(summary)
+            if not content:
+                return False
+            outline.sections.insert(0, ReportSection(title=EXEC_SUMMARY_TITLE, content=content, role=EXEC_SUMMARY_ROLE))
+            for index, section in enumerate(outline.sections, start=1):
+                ReportManager.save_section(report_id, index, section)
+            ReportManager.save_outline(report_id, outline)
+            if self._payload_dict is not None:
+                self._payload_dict["executive_summary"] = summary
+                ReportManager.save_payload_v1(report_id, self._payload_dict)
+            if self.report_logger:
+                self.report_logger.log_planning_complete(outline.to_dict())
+                for index, section in enumerate(outline.sections, start=1):
+                    self.report_logger.log_section_full_complete(
+                        section_title=section.title,
+                        section_index=index,
+                        full_content=f"## {section.title}\n\n{section.content}".strip(),
+                    )
+            return True
+        except Exception as e:
+            logger.warning(f"Executive summary skipped: {e}")
+            return False
+
     def generate_report(
         self, progress_callback: Callable[[str, int, str], None] | None = None, report_id: str | None = None
     ) -> Report:
@@ -2365,6 +2495,10 @@ class ReportAgent:
                     current_section=None,
                     completed_sections=completed_section_titles,
                 )
+
+            # Executive summary: one extra call over the finished sections, placed first.
+            if self._add_executive_summary(report_id, outline):
+                completed_section_titles.insert(0, EXEC_SUMMARY_TITLE)
 
             # Phase 3: Assemble complete report
             if progress_callback:
