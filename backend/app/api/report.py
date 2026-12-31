@@ -15,6 +15,7 @@ from ..models.project import ProjectManager
 from ..models.task import TaskManager, TaskStatus
 from ..services.case_predictions import record_predictions_for_report
 from ..services.report_agent import ReportAgent, ReportManager, ReportStatus
+from ..services.report_quality_check import load_quality_check, run_quality_check_safely, with_quality_check
 from ..services.simulation_manager import SimulationManager
 from ..services.zep_graph_memory_updater import ZepGraphMemoryManager
 from ..utils.logger import get_logger
@@ -142,6 +143,7 @@ def generate_report():
                 ReportManager.save_report(report)
 
                 if report.status == ReportStatus.COMPLETED:
+                    run_quality_check_safely(report)  # never raises; stores quality_check.json
                     try:
                         record_predictions_for_report(simulation_id, report.report_id)
                     except Exception as e:
@@ -260,7 +262,8 @@ def get_report(report_id: str):
                 "outline": {...},
                 "markdown_content": "...",
                 "created_at": "...",
-                "completed_at": "..."
+                "completed_at": "...",
+                "quality_check": {...} | null   // null for reports never checked
             }
         }
     """
@@ -270,10 +273,34 @@ def get_report(report_id: str):
         if not report:
             return jsonify({"success": False, "error": f"Report not found: {report_id}"}), 404
 
-        return jsonify({"success": True, "data": report.to_dict()})
+        return jsonify({"success": True, "data": with_quality_check(report.to_dict())})
 
     except Exception as e:
         logger.error(f"Failed to get report: {str(e)}")
+        return jsonify({"success": False, "error": str(e), "traceback": traceback.format_exc()}), 500
+
+
+@report_bp.route("/<report_id>/quality-check", methods=["GET"])
+@require_auth
+def get_report_quality_check(report_id: str):
+    """
+    Get the automatic quality check of a finished report (see services/report_quality_check.py)
+
+    Returns:
+        {
+            "success": true,
+            "data": {"status": "pass|warn|fail", "findings": [{check, severity, message, excerpt}], ...}
+                    | null   // report finished before the check existed
+        }
+    """
+    try:
+        if not ReportManager.get_report(report_id):
+            return jsonify({"success": False, "error": f"Report not found: {report_id}"}), 404
+
+        return jsonify({"success": True, "data": load_quality_check(report_id)})
+
+    except Exception as e:
+        logger.error(f"Failed to get report quality check: {str(e)}")
         return jsonify({"success": False, "error": str(e), "traceback": traceback.format_exc()}), 500
 
 
@@ -300,7 +327,7 @@ def get_report_by_simulation(simulation_id: str):
                 {"success": False, "error": f"No report found for simulation: {simulation_id}", "has_report": False}
             ), 404
 
-        return jsonify({"success": True, "data": report.to_dict(), "has_report": True})
+        return jsonify({"success": True, "data": with_quality_check(report.to_dict()), "has_report": True})
 
     except Exception as e:
         logger.error(f"Failed to get report: {str(e)}")

@@ -23,6 +23,10 @@
               The organisations and people named are simulated personas, not their real views.
             </p>
             <h1 class="main-title">{{ reportOutline.title }}</h1>
+            <ReportQualityBadge
+              v-if="isComplete"
+              :quality-check="qualityCheck"
+            />
             <p class="sub-title">{{ reportOutline.summary }}</p>
             <p v-if="isComplete" class="report-disclaimer">
               Probabilities and risk scores are simulation-derived, not investment advice.
@@ -1141,7 +1145,9 @@ import {
 } from './step4/step4ReportToolDisplays.js'
 import OpinionDynamicsChart from './OpinionDynamicsChart.vue'
 
-import { getAgentLog, getConsoleLog, getReportPayload } from '../api/report'
+import ReportQualityBadge from './step4/ReportQualityBadge.vue'
+import { loadQualityCheck } from './step4/loadQualityCheck.js'
+import { getAgentLog, getConsoleLog, getReportPayload, getReportQualityCheck } from '../api/report'
 import { suggestFollowups, createReminder } from '../api/simulation'
 import { setPendingUpload } from '../store/pendingUpload'
 import { trackEvent } from '../lib/analytics'
@@ -1211,6 +1217,7 @@ const agentLogLine = ref(0)
 const consoleLogLine = ref(0)
 const reportOutline = ref(null)
 const reportPayload = ref(null)
+const qualityCheck = ref(null)
 const currentSectionIndex = ref(null)
 const generatedSections = ref({})
 const expandedContent = ref(new Set())
@@ -1544,6 +1551,7 @@ const fetchAgentLog = async () => {
             stopPolling()
             fetchConsoleLog() // one last read, so the final log lines are not cut off
             fetchReportPayload()
+            fetchQualityCheck()
             fetchFollowUps()
             // Scroll logic handled in nextTick after loop
           }
@@ -1646,6 +1654,14 @@ const fetchReportPayload = async () => {
   } catch (err) {
     console.warn('Failed to fetch report payload:', err)
   }
+}
+
+const fetchQualityCheck = async () => {
+  const reportId = props.reportId
+  if (!reportId) return
+  const stillWanted = () => reportId === props.reportId
+  const result = await loadQualityCheck(() => getReportQualityCheck(reportId), stillWanted)
+  if (stillWanted()) qualityCheck.value = result
 }
 
 const decisionPayload = computed(() => reportPayload.value?.decision || null)
@@ -1832,6 +1848,7 @@ watch(() => props.reportId, (newId) => {
     consoleLogLine.value = 0
     reportOutline.value = null
     reportPayload.value = null
+    qualityCheck.value = null
     currentSectionIndex.value = null
     generatedSections.value = {}
     expandedContent.value = new Set()
