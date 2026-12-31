@@ -185,6 +185,11 @@ Return ONLY valid JSON:
 class SearchResearchAgent:
     """Research agent: Tavily search + iterative LLM synthesis and critique."""
 
+    def __init__(self, search_client: Any = None) -> None:
+        # Anything with TavilyClient's search(query, max_results) -> [{title, url, content}].
+        # The backtest passes one that drops sources dated after its as-of date.
+        self._search_client = search_client
+
     def run(
         self,
         scenario: str,
@@ -194,7 +199,7 @@ class SearchResearchAgent:
     ) -> dict[str, Any]:
         report = on_progress or (lambda _msg: None)
         llm = LLMClient(model=Config.SEARCH_RESEARCH_MODEL)
-        tavily = TavilyClient(api_key=Config.TAVILY_API_KEY)
+        tavily = self._search_client or TavilyClient(api_key=Config.TAVILY_API_KEY)
         selected_ids = LLMResearchAgent._resolve_angles(angle_overrides)
         system_prompt = self._build_system_prompt(selected_ids)
 

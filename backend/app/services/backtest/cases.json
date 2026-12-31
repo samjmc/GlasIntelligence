@@ -1,0 +1,214 @@
+{
+  "version": 1,
+  "notes": "Past events with known outcomes. Each scenario is written as of its as_of date, with no hindsight. Every outcome has a public source. Outcomes must be settled by 2026-10-31.",
+  "cases": [
+    {
+      "id": "amazon-ie-launch",
+      "title": "Amazon opens a dedicated Irish store",
+      "kind": "company market entry",
+      "as_of": "2024-11-01",
+      "scenario": "Amazon serves shoppers in Ireland mainly through amazon.co.uk. Since Brexit, Irish customers on the UK site have faced customs charges, delivery fees and returns problems. In May 2024 Amazon said it will open a dedicated Irish store, amazon.ie, in 2025, with prices in euro and a route for Irish businesses to sell on it. It has not given an exact launch date. Irish retailers, Retail Ireland, delivery firms such as An Post and DPD, and Irish consumers are watching. Simulate how Amazon, Irish retailers, delivery firms, Irish consumer groups and the Irish government act over the next six months.",
+      "questions": [
+        {
+          "id": "q1",
+          "text": "amazon.ie opens to the public for shoppers in Ireland on or before 30 April 2025.",
+          "outcome": true,
+          "outcome_date": "2025-03-18",
+          "source_url": "https://www.irishtimes.com/business/2025/03/18/amazon-opens-its-ie-dedicated-irish-shopping-platform",
+          "source_note": "The Irish Times, 18 March 2025: amazon.ie opened to the public that day."
+        }
+      ]
+    },
+    {
+      "id": "google-adtech-fine",
+      "title": "European Commission decision in the Google adtech case",
+      "kind": "regulator decision",
+      "as_of": "2025-08-01",
+      "scenario": "In June 2023 the European Commission sent Google a Statement of Objections in its adtech antitrust case. It alleges that Google abused a dominant position by favouring its own ad exchange, AdX, and it said that only a mandatory divestiture of part of Google's adtech business might remove the conflict of interest. A final decision is expected but has no fixed date. EU-US trade talks are tense, and the US administration has threatened tariffs over EU rules that hit US technology companies. Simulate how the Commission, Google, European publishers, advertisers, the US government and EU member states act over the next two months.",
+      "questions": [
+        {
+          "id": "q1",
+          "text": "The European Commission adopts a decision that fines Google in the adtech abuse-of-dominance case on or before 30 September 2025.",
+          "outcome": true,
+          "outcome_date": "2025-09-05",
+          "source_url": "https://www.euronews.com/2025/09/05/eu-commission-hits-google-with-hefty-295-billion-fine",
+          "source_note": "Euronews, 5 September 2025: the Commission fined Google EUR 2.95 billion, after a short delay."
+        },
+        {
+          "id": "q2",
+          "text": "On or before 30 September 2025, the Commission orders Google to divest (sell) part of its adtech business.",
+          "outcome": false,
+          "outcome_date": "2025-09-30",
+          "source_url": "https://techcrunch.com/2025/09/06/eu-fines-google-3-5b-over-adtech-abuse",
+          "source_note": "TechCrunch, 6 September 2025: the decision fined Google and gave it 60 days to end the conduct; no divestiture was ordered."
+        }
+      ]
+    },
+    {
+      "id": "boe-rate-late-2025",
+      "title": "Bank of England Bank Rate decisions, November and December 2025",
+      "kind": "regulator decision",
+      "as_of": "2025-10-15",
+      "scenario": "UK Bank Rate is 4.0%. The Monetary Policy Committee cut it from 4.25% to 4.0% in August 2025 on a narrow vote, and held it at 4.0% in September 2025. UK CPI inflation was 3.8% in August 2025, close to twice the 2% target, while growth is weak and the labour market is loosening. The Chancellor's Budget is due on 26 November 2025. The next MPC decisions are announced on 6 November and 18 December 2025. Simulate how MPC members, financial markets, the Treasury, mortgage lenders and business groups act over the next ten weeks.",
+      "questions": [
+        {
+          "id": "q1",
+          "text": "The MPC cuts Bank Rate at the decision announced on 6 November 2025.",
+          "outcome": false,
+          "outcome_date": "2025-11-06",
+          "source_url": "https://www.bankofengland.co.uk/monetary-policy-summary-and-minutes/2025/november-2025",
+          "source_note": "Bank of England, 6 November 2025: the MPC voted 5-4 to hold Bank Rate at 4%."
+        },
+        {
+          "id": "q2",
+          "text": "Bank Rate is below 4.00% on 31 December 2025.",
+          "outcome": true,
+          "outcome_date": "2025-12-18",
+          "source_url": "https://www.bankofengland.co.uk/monetary-policy-summary-and-minutes/2025/december-2025",
+          "source_note": "Bank of England, 18 December 2025: the MPC voted 5-4 to cut Bank Rate to 3.75%."
+        }
+      ]
+    },
+    {
+      "id": "ie-electricity-prices-autumn-2025",
+      "title": "Irish household electricity price rises and competitor response",
+      "kind": "price change and competitor response",
+      "as_of": "2025-08-15",
+      "scenario": "In late July 2025 Flogas announced an increase in its household electricity prices in Ireland. The other main suppliers are Electric Ireland (the largest, owned by ESB), Bord Gais Energy, SSE Airtricity, Energia and Pinergy. Wholesale electricity costs and network charges remain high, energy affordability is a political issue, and Budget 2026 is due on 7 October 2025. The regulator, the CRU, does not set retail prices. Simulate how each supplier, their customers, switching sites, consumer groups, the CRU and the government act over the next four months.",
+      "questions": [
+        {
+          "id": "q1",
+          "text": "Bord Gais Energy announces an increase in its household electricity prices on or before 31 October 2025.",
+          "outcome": true,
+          "outcome_date": "2025-09-12",
+          "source_url": "https://www.irishtimes.com/business/economy/2025/09/19/sse-airtricity-latest-utility-to-hike-electricity-prices",
+          "source_note": "The Irish Times, 19 September 2025: Bord Gais Energy announced earlier in September a rise of about 13.5%, effective 12 October."
+        },
+        {
+          "id": "q2",
+          "text": "SSE Airtricity announces an increase in its household electricity prices on or before 31 October 2025.",
+          "outcome": true,
+          "outcome_date": "2025-09-19",
+          "source_url": "https://www.irishtimes.com/business/economy/2025/09/19/sse-airtricity-latest-utility-to-hike-electricity-prices",
+          "source_note": "The Irish Times, 19 September 2025: SSE Airtricity announced a 9.5% rise in standard variable electricity prices."
+        },
+        {
+          "id": "q3",
+          "text": "Electric Ireland announces an increase in its household electricity prices on or before 31 December 2025.",
+          "outcome": false,
+          "outcome_date": "2025-12-31",
+          "source_url": "https://esb.ie/news---insights/press-releases/article/2026/05/28/electric-ireland-announces-price-increase-for-residential-electricity-and-gas-from-1st-of-july-2026",
+          "source_note": "ESB press release, 28 May 2026: the July 2026 rise is Electric Ireland's first price increase since October 2022, and it froze electricity prices over the winter."
+        }
+      ]
+    },
+    {
+      "id": "ie-budget-2026",
+      "title": "Ireland Budget 2026: hospitality VAT and energy credits",
+      "kind": "policy decision and rollout timing",
+      "as_of": "2025-09-15",
+      "scenario": "Ireland's Budget 2026 will be announced on 7 October 2025. Restaurants, cafes and other food-led hospitality businesses, through the Restaurants Association of Ireland and other groups, are lobbying for VAT on their services to be cut from 13.5% to 9%, and the government parties have previously signalled support. Opposition parties are calling for another round of universal household electricity credits, after the EUR 250 credit paid under the previous budget. The Department of Finance warns about narrow tax bases and US tariff risk, and the government says it wants targeted rather than universal supports. Simulate how the government parties, the Department of Finance, hospitality groups, opposition parties, energy suppliers and households act around the budget.",
+      "questions": [
+        {
+          "id": "q1",
+          "text": "Budget 2026 announces a cut in the VAT rate for restaurant and catering (food) services to 9%.",
+          "outcome": true,
+          "outcome_date": "2025-10-07",
+          "source_url": "https://www.rte.ie/news/budget-2026/2025/1007/1537276-budget-hospitality",
+          "source_note": "RTE, 7 October 2025: VAT for food and catering businesses and hairdressing falls from 13.5% to 9% from 1 July 2026."
+        },
+        {
+          "id": "q2",
+          "text": "Budget 2026 includes a new universal household electricity credit.",
+          "outcome": false,
+          "outcome_date": "2025-10-07",
+          "source_url": "https://www.irishexaminer.com/news/arid-41723907.html",
+          "source_note": "Irish Examiner, October 2025: the Taoiseach defended the decision not to give energy credits in Budget 2026."
+        },
+        {
+          "id": "q3",
+          "text": "A 9% VAT rate for restaurant and catering services is in force before 1 January 2026.",
+          "outcome": false,
+          "outcome_date": "2025-12-31",
+          "source_url": "https://www.rte.ie/news/budget-2026/2025/1007/1537276-budget-hospitality",
+          "source_note": "RTE, 7 October 2025: the reduced rate takes effect on 1 July 2026, not in 2025."
+        }
+      ]
+    },
+    {
+      "id": "ofgem-cap-q3-2026",
+      "title": "Ofgem energy price cap for July to September 2026",
+      "kind": "price change (regulator)",
+      "as_of": "2026-03-01",
+      "scenario": "Ofgem, the GB energy regulator, sets a quarterly cap on the unit rates and standing charges suppliers can charge households on default tariffs. The cap for 1 April to 30 June 2026 is about GBP 1,641 a year for a typical dual-fuel household paying by Direct Debit. Ofgem will announce the cap for 1 July to 30 September 2026 by late May 2026. It is calculated mainly from wholesale gas and electricity prices over an observation window that runs roughly from mid-February to mid-May. Simulate how wholesale markets, Ofgem, energy suppliers, consumer groups and the government act over the next three months.",
+      "questions": [
+        {
+          "id": "q1",
+          "text": "On a like-for-like basis (Ofgem's headline comparison, same consumption assumptions), the typical dual-fuel Direct Debit cap for 1 July to 30 September 2026 is higher than the cap for 1 April to 30 June 2026.",
+          "outcome": true,
+          "outcome_date": "2026-05-27",
+          "source_url": "https://ofgem.gov.uk/press-release/energy-price-cap-will-rise-13-july",
+          "source_note": "Ofgem, 27 May 2026: the cap rises 13% from 1 July 2026 (GBP 1,641 to GBP 1,862 on the existing consumption values), driven by higher wholesale gas prices."
+        },
+        {
+          "id": "q2",
+          "text": "On the same like-for-like basis, the July to September 2026 cap is at least 10% higher than the April to June 2026 cap.",
+          "outcome": true,
+          "outcome_date": "2026-05-27",
+          "source_url": "https://ofgem.gov.uk/press-release/energy-price-cap-will-rise-13-july",
+          "source_note": "Ofgem, 27 May 2026: headline rise of 13%."
+        }
+      ]
+    },
+    {
+      "id": "eu-ai-act-omnibus",
+      "title": "Delay to the EU AI Act high-risk rules",
+      "kind": "policy rollout delay",
+      "as_of": "2026-01-15",
+      "scenario": "The EU AI Act's obligations for stand-alone high-risk AI systems (Annex III) are due to apply from 2 August 2026. On 19 November 2025 the European Commission proposed a Digital Omnibus on AI that would postpone these obligations and link them to the availability of standards and support tools. The European Parliament and the Council must agree the change, and it only helps businesses if it is agreed before August 2026. Industry groups support a delay; some MEPs and civil society groups oppose weakening the Act. Simulate how the Commission, the Council presidency, the Parliament's committees and political groups, industry and civil society act over the next six months.",
+      "questions": [
+        {
+          "id": "q1",
+          "text": "Parliament and Council negotiators reach a provisional agreement that postpones the Annex III high-risk obligations, on or before 30 June 2026.",
+          "outcome": true,
+          "outcome_date": "2026-05-07",
+          "source_url": "https://datamatters.sidley.com/2026/06/22/eu-lawmakers-reach-provisional-agreement-to-delay-key-eu-ai-act-obligations/",
+          "source_note": "Sidley Austin, June 2026: provisional agreement reached on 7 May 2026."
+        },
+        {
+          "id": "q2",
+          "text": "The agreed new application date for the Annex III high-risk obligations is later than 2 August 2027.",
+          "outcome": true,
+          "outcome_date": "2026-05-07",
+          "source_url": "https://datamatters.sidley.com/2026/06/22/eu-lawmakers-reach-provisional-agreement-to-delay-key-eu-ai-act-obligations/",
+          "source_note": "Sidley Austin, June 2026: Annex III obligations now apply from 2 December 2027."
+        }
+      ]
+    },
+    {
+      "id": "cma-vodafone-three",
+      "title": "CMA decision on the Vodafone and Three UK merger",
+      "kind": "regulator decision",
+      "as_of": "2024-09-20",
+      "scenario": "Vodafone UK and Three UK (owned by CK Hutchison) plan to merge, which would cut the number of UK mobile network operators from four to three. The Competition and Markets Authority is running an in-depth Phase 2 inquiry. In September 2024 it published provisional findings: the merger could lead to tens of millions of customers paying more or getting a worse service, but it could also improve network quality and speed up 5G roll-out. The CMA invited the parties to propose remedies, and the parties point to an GBP 11 billion network investment plan. The statutory deadline for the final decision is in early December 2024. Simulate how the CMA, Vodafone, CK Hutchison, rival operators BT/EE and Virgin Media O2, consumer groups, unions and the government act over the next three months.",
+      "questions": [
+        {
+          "id": "q1",
+          "text": "The CMA clears the merger (with or without remedies) on or before 31 December 2024.",
+          "outcome": true,
+          "outcome_date": "2024-12-05",
+          "source_url": "https://www.gov.uk/government/news/cma-clears-vodafone-three-merger-subject-to-legally-binding-commitments",
+          "source_note": "CMA press release, 5 December 2024: the merger is cleared, subject to legally binding commitments."
+        },
+        {
+          "id": "q2",
+          "text": "The CMA clears the merger without requiring any remedies or commitments.",
+          "outcome": false,
+          "outcome_date": "2024-12-05",
+          "source_url": "https://www.gov.uk/government/news/cma-clears-vodafone-three-merger-subject-to-legally-binding-commitments",
+          "source_note": "CMA press release, 5 December 2024: clearance required binding network investment and price commitments."
+        }
+      ]
+    }
+  ]
+}
