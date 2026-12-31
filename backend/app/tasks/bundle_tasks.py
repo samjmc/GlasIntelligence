@@ -279,6 +279,7 @@ def run_bundle_task(self, bundle_id, session_id, user_id):
                         import uuid
 
                         from ..services.report_agent import ReportAgent, ReportManager, ReportStatus
+                        from ..services.report_quality_check import run_quality_check_safely
 
                         rid = f"report_{uuid.uuid4().hex[:12]}"
                         agent = ReportAgent(
@@ -288,6 +289,8 @@ def run_bundle_task(self, bundle_id, session_id, user_id):
                             project_id=project_id,
                         )
                         report = agent.generate_report(report_id=rid)
+                        if report.status == ReportStatus.COMPLETED:
+                            run_quality_check_safely(report)  # never raises
                         if report.status == ReportStatus.COMPLETED and ReportManager.load_payload_v1(rid):
                             report_id_val = rid
                         else:

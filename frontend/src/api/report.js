@@ -50,6 +50,13 @@ export const getReportPayload = (reportId) => {
 }
 
 /**
+ * Automatic quality check of a finished report ({ status, findings } or null for older reports)
+ */
+export const getReportQualityCheck = (reportId) => {
+  return service.get(`/api/report/${reportId}/quality-check`)
+}
+
+/**
  * Chat with Report Agent
  * @param {Object} data - { simulation_id, message, chat_history? }
  */
