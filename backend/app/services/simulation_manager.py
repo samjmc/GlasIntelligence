@@ -30,6 +30,15 @@ logger = get_logger("glas.simulation")
 AGENT_ENTITIES_FILE = "agent_entities.json"
 
 
+def cap_agents(filtered: FilteredEntities, max_agents: int) -> None:
+    """Keep the plan's number of agents, preferring the best-connected entities in the graph."""
+    if len(filtered.entities) <= max_agents:
+        return
+    logger.info(f"Capping agents: {len(filtered.entities)} -> {max_agents}")
+    filtered.entities = sorted(filtered.entities, key=lambda e: len(e.related_edges), reverse=True)[:max_agents]
+    filtered.filtered_count = max_agents
+
+
 def drop_non_actor_entities(filtered: FilteredEntities) -> None:
     """Keep only entities that can act. Things (precedents, programmes, products, policies) stay graph
     context, never agents. Also covers graphs whose ontology was built before such types were dropped."""
@@ -464,14 +473,7 @@ class SimulationManager:
                     progress_callback("reading", 60, "Checking which entities can act in this scenario...")
                 drop_irrelevant_agents(filtered, simulation_requirement)
 
-                if len(filtered.entities) > max_agents:
-                    logger.info(f"Capping agents: {len(filtered.entities)} -> {max_agents}")
-                    filtered.entities = sorted(
-                        filtered.entities,
-                        key=lambda e: len(getattr(e, "edges", []) or []),
-                        reverse=True,
-                    )[:max_agents]
-                    filtered.filtered_count = max_agents
+                cap_agents(filtered, max_agents)
 
                 state.entities_count = filtered.filtered_count
                 state.entity_types = list(filtered.entity_types)
